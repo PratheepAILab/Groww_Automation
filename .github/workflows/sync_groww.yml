@@ -47,7 +47,7 @@ jobs:
           cache-dependency-path: requirements.txt
 
       - name: Install runtime dependencies
-        run: pip install --no-cache-dir -r requirements.txt
+        run: pip install -r requirements.txt
 
       - name: Fetch, decrypt in memory, scrub PII, and upload to Drive
         env:
