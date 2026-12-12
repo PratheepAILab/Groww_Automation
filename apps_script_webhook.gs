@@ -17,6 +17,7 @@
  */
 
 const DEFAULT_FOLDER_NAME = "Groww_Sanitized";
+const ARCHIVE_MANIFEST_NAME = "_synced_archive.json";
 const SAFE_FILENAME_REGEX = /^Groww_CN_\d{4}-\d{2}-\d{2}_[a-f0-9]{6}\.txt$/;
 const MAX_CONTENT_CHARS = 5 * 1024 * 1024; // 5 MB safety cap
 
@@ -74,19 +75,44 @@ function doPost(e) {
   }
 }
 
+function _loadArchivedFilenames(folder) {
+  const archived = {};
+  const matches = folder.getFilesByName(ARCHIVE_MANIFEST_NAME);
+  while (matches.hasNext()) {
+    const file = matches.next();
+    if (file.isTrashed()) {
+      continue;
+    }
+    try {
+      const parsed = JSON.parse(file.getBlob().getDataAsString());
+      if (Array.isArray(parsed)) {
+        for (let i = 0; i < parsed.length; i++) {
+          if (typeof parsed[i] === "string" && parsed[i].endsWith(".txt")) {
+            archived[parsed[i]] = true;
+          }
+        }
+      }
+    } catch (err) {
+      // Ignore malformed manifest rather than breaking sync
+    }
+    break;
+  }
+  return archived;
+}
+
 function _handleList(folder) {
-  const filenames = [];
+  const seen = _loadArchivedFilenames(folder);
   const iterator = folder.getFiles();
   while (iterator.hasNext()) {
     const file = iterator.next();
     if (!file.isTrashed()) {
       const name = file.getName();
       if (name.endsWith(".txt")) {
-        filenames.push(name);
+        seen[name] = true;
       }
     }
   }
-  return _jsonResponse({ ok: true, files: filenames });
+  return _jsonResponse({ ok: true, files: Object.keys(seen).sort() });
 }
 
 function _handleUpload(folder, payload) {
@@ -109,6 +135,16 @@ function _handleUpload(folder, payload) {
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
+    const archived = _loadArchivedFilenames(folder);
+    if (archived[filename]) {
+      return _jsonResponse({
+        ok: true,
+        status: "skipped",
+        filename: filename,
+        fileId: "archived",
+      });
+    }
+
     const existing = folder.getFilesByName(filename);
     while (existing.hasNext()) {
       const candidate = existing.next();

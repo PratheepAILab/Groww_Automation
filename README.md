@@ -69,8 +69,8 @@ In your GitHub repository → **Settings → Secrets and variables → Actions**
    - Historical backfill: `mode = backfill`, `dry_run = false`.
 2. Daily automated sync runs at **11:30 PM IST** (`18:00 UTC`) Monday–Saturday with a 7-day rolling lookback and automatic deduplication.
 
-### 5. Set Up Daily AI Parsing (Step 4)
-Follow [`docs/gemini_scheduled_task.md`](docs/gemini_scheduled_task.md) to schedule the daily **7:00 AM IST** AI task targeting your [Groww Trade Tracker](https://docs.google.com/spreadsheets/d/1QKRMlq1r9lqnpR6o-i6hXJdNaI-mKI-nilrrquQ1TWE/edit) Google Sheet.
+### 5. Set Up Daily AI Parsing & Month-End Cleanup (Step 4)
+Follow [`docs/gemini_scheduled_task.md`](docs/gemini_scheduled_task.md) to schedule the daily **7:00 AM IST** AI task targeting your [Groww Trade Tracker](https://docs.google.com/spreadsheets/d/1QKRMlq1r9lqnpR6o-i6hXJdNaI-mKI-nilrrquQ1TWE/edit) Google Sheet. On the last day of every month (IST), the scheduled task moves all confirmed `PASS` `.txt` files in `Groww_Sanitized` to Drive Trash and logs their names in `_synced_archive.json` so `apps_script_webhook.gs` never re-uploads them.
 
 ---
 
