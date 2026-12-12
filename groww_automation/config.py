@@ -74,7 +74,9 @@ class SyncConfig:
         if not gmail_address:
             missing.append("GMAIL_ADDRESS")
 
-        gmail_app_password = os.environ.get("GMAIL_APP_PASSWORD", "").strip()
+        gmail_app_password = "".join(
+            os.environ.get("GMAIL_APP_PASSWORD", "").split()
+        )
         if not gmail_app_password:
             missing.append("GMAIL_APP_PASSWORD")
 

@@ -179,15 +179,16 @@ def test_config_from_env_validation_and_secret_masking(monkeypatch):
         SyncConfig.from_env(dry_run=False)
 
     monkeypatch.setenv("GMAIL_ADDRESS", "me@example.com")
-    monkeypatch.setenv("GMAIL_APP_PASSWORD", "secret-pass")
+    monkeypatch.setenv("GMAIL_APP_PASSWORD", "abcd efgh\u00a0ijkl mnop")
     monkeypatch.setenv("GROWW_PDF_PAN", "abcde1234f")
     monkeypatch.setenv("REDACT_VALUES", "Aarav Sharma, GRW889977")
     monkeypatch.setenv("DRIVE_WEBHOOK_URL", "https://script.google.com/macros/s/x/exec")
     monkeypatch.setenv("WEBHOOK_SECRET", "webhook-secret-xyz")
 
     cfg = SyncConfig.from_env(dry_run=False)
+    assert cfg.gmail_app_password == "abcdefghijklmnop"
     assert cfg.groww_pdf_pan == "ABCDE1234F"
-    assert "secret-pass" not in repr(cfg)
+    assert "abcdefghijklmnop" not in repr(cfg)
     assert "ABCDE1234F" not in repr(cfg)
     assert "webhook-secret-xyz" not in repr(cfg)
     assert "me@example.com" not in repr(cfg)

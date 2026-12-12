@@ -173,29 +173,69 @@ class GmailContractNoteClient:
         self._imap_factory = imap_factory
         self._conn: imaplib.IMAP4_SSL | None = None
 
+    def _sanitize_imap_error(self, exc: Exception) -> str:
+        """Return a credential-free summary of an IMAP server exception."""
+        raw = str(exc)
+        for secret in (self._config.gmail_app_password, self._config.gmail_address):
+            if secret:
+                raw = raw.replace(secret, "[REDACTED]")
+        return " ".join(raw.split())[:300]
+
     def __enter__(self) -> GmailContractNoteClient:
+        conn: imaplib.IMAP4_SSL | None = None
         try:
             conn = self._imap_factory(self._config.imap_host, self._config.imap_port)
+        except Exception as exc:
+            raise IMAPFetchError(
+                f"Failed to connect to {self._config.imap_host}:{self._config.imap_port} "
+                f"({type(exc).__name__}: {self._sanitize_imap_error(exc)})."
+            ) from None
+
+        try:
             status, _ = conn.login(
                 self._config.gmail_address, self._config.gmail_app_password
             )
             if status != "OK":
-                raise IMAPFetchError("Gmail IMAP login failed.")
-            mailbox = _format_imap_mailbox(self._config.gmail_label)
-            sel_status, _ = conn.select(mailbox, readonly=True)
-            if sel_status != "OK":
-                raise IMAPFetchError(
-                    f"Unable to select Gmail label '{self._config.gmail_label}'. "
-                    "Verify the label exists and IMAP is enabled in Gmail settings."
-                )
-            self._conn = conn
-            return self
+                raise IMAPFetchError("Gmail IMAP login rejected by server.")
         except IMAPFetchError:
             raise
         except Exception as exc:
             raise IMAPFetchError(
-                f"Failed to connect to Gmail IMAP ({type(exc).__name__})."
+                "Gmail IMAP login failed "
+                f"({type(exc).__name__}: {self._sanitize_imap_error(exc)}). "
+                "Verify GMAIL_ADDRESS, use a 16-character Gmail App Password "
+                "(not your regular Google password), and confirm IMAP is enabled in Gmail."
             ) from None
+
+        try:
+            mailbox = _format_imap_mailbox(self._config.gmail_label)
+            sel_status, sel_data = conn.select(mailbox, readonly=True)
+            if sel_status != "OK":
+                detail = ""
+                if sel_data and isinstance(sel_data[0], (bytes, bytearray)):
+                    detail = f" ({sel_data[0].decode('utf-8', errors='replace')})"
+                raise IMAPFetchError(
+                    f"Unable to select Gmail label '{self._config.gmail_label}'{detail}. "
+                    "Verify the exact label name exists in Gmail (for nested labels, use 'Parent/Child')."
+                )
+        except IMAPFetchError:
+            try:
+                conn.logout()
+            except Exception:
+                pass
+            raise
+        except Exception as exc:
+            try:
+                conn.logout()
+            except Exception:
+                pass
+            raise IMAPFetchError(
+                f"Failed to select Gmail label '{self._config.gmail_label}' "
+                f"({type(exc).__name__}: {self._sanitize_imap_error(exc)})."
+            ) from None
+
+        self._conn = conn
+        return self
 
     def __exit__(self, exc_type, exc_val, exc_tb) -> None:
         if self._conn is not None:

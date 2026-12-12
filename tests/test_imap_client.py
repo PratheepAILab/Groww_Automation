@@ -171,3 +171,33 @@ def test_backfill_mode_omits_since_filter(encrypted_contract_note_pdf: bytes, fa
     assert skipped == 0
     assert len(attachments) == 1
     assert attachments[0].trade_date == "2025-01-01"
+
+
+def test_imap_login_error_surfaces_sanitized_reason_without_leaking_secrets(fake_pii):
+    import imaplib
+    import pytest
+    from groww_automation.imap_client import IMAPFetchError
+
+    class FailingLoginIMAP:
+        def login(self, user: str, password: str):
+            raise imaplib.IMAP4.error(
+                f"[AUTHENTICATIONFAILED] Invalid credentials for {user} ({password})"
+            )
+
+    config = SyncConfig(
+        gmail_address="secret.user@example.com",
+        gmail_app_password="abcdefghijklmnop",
+        groww_pdf_pan=fake_pii.pan,
+    )
+
+    with pytest.raises(IMAPFetchError) as exc_info:
+        with GmailContractNoteClient(
+            config, imap_factory=lambda h, p: FailingLoginIMAP()
+        ):
+            pass
+
+    err_text = str(exc_info.value)
+    assert "AUTHENTICATIONFAILED" in err_text
+    assert "secret.user@example.com" not in err_text
+    assert "abcdefghijklmnop" not in err_text
+
