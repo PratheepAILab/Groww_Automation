@@ -1,0 +1,67 @@
+name: Sync Groww Contract Notes
+
+on:
+  schedule:
+    # 18:00 UTC = 11:30 PM IST (Monday–Saturday, covering all Indian market trading days)
+    - cron: "0 18 * * 1-6"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Sync mode: daily (rolling lookback) or backfill (all historical emails)"
+        required: true
+        default: "daily"
+        type: choice
+        options:
+          - daily
+          - backfill
+      lookback_days:
+        description: "Rolling lookback window in days (used when mode=daily)"
+        required: false
+        default: "7"
+        type: string
+      dry_run:
+        description: "Run fetch + decrypt + scrub without uploading to Google Drive"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-groww-contract-notes
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: requirements.txt
+
+      - name: Install runtime dependencies
+        run: pip install --no-cache-dir -r requirements.txt
+
+      - name: Fetch, decrypt in memory, scrub PII, and upload to Drive
+        env:
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          GROWW_PDF_PAN: ${{ secrets.GROWW_PDF_PAN }}
+          REDACT_VALUES: ${{ secrets.REDACT_VALUES }}
+          DRIVE_WEBHOOK_URL: ${{ secrets.DRIVE_WEBHOOK_URL }}
+          WEBHOOK_SECRET: ${{ secrets.WEBHOOK_SECRET }}
+        run: |
+          MODE="${{ github.event.inputs.mode || 'daily' }}"
+          LOOKBACK="${{ github.event.inputs.lookback_days || '7' }}"
+          DRY_RUN_FLAG=""
+          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
+            DRY_RUN_FLAG="--dry-run"
+          fi
+          python sync_groww.py --mode "$MODE" --lookback-days "$LOOKBACK" $DRY_RUN_FLAG
