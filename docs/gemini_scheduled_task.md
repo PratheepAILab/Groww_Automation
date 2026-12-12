@@ -72,5 +72,8 @@ Daily Groww Contract Note Parser (Yearly Sheets) & Month-End Cleanup (7:00 AM IS
    a. Collect all filenames with `Math Check == PASS` across ALL `Groww Trade Tracker_YYYY` sheets in `Groww Trade Trackers`. Never delete `WARNING` or unprocessed files.
    b. Find all active `.txt` files in `Groww_Sanitized` matching that `PASS` set.
    c. If any match, merge them into `_synced_archive.json` inside `Groww_Sanitized` and move each matched `.txt` file to Google Drive Trash (`gdrive mutate trash`, never empty trash).
-7. Send a concise summary listing any newly created yearly sheet, newly processed files, trades added, `WARNING` flags, and (on month-end) trashed files.
+7. Conditional Gmail Mobile Notification:
+   - ONLY when new trades are added, a `WARNING` occurs, a new yearly sheet is created, or month-end cleanup trashes files (silent on quiet days):
+   - Send a clean mobile-friendly HTML summary email (inline CSS table + clickable link to `Groww Trade Tracker_YYYY`) via `gmail mutate send --html` to `pratheepnokia6@gmail.com`.
+8. Send a concise chat summary listing any newly created yearly sheet, newly processed files, trades added, `WARNING` flags, trashed files, and email status.
 ```
